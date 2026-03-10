@@ -598,20 +598,17 @@ async function api(body, logger) {
   if (!envReady()) throw new Error('Netlify env vars not injected (EDGE_URL / ANON_KEY)');
   const r = await fetch(ENV.EDGE_URL, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'apikey': ENV.ANON_KEY,
-      /* CORS-safe: edge function must echo back:
-         Access-Control-Allow-Origin: *
-         Access-Control-Allow-Headers: apikey, content-type */
-    },
+    headers: { 'Content-Type': 'application/json', 'apikey': ENV.ANON_KEY },
     body: JSON.stringify(body),
   });
-  const d = await r.json();
+  const text = await r.text();
+  if (!text) throw new Error(`Empty response (HTTP ${r.status}) — check EDGE_URL is correct`);
+  let d;
+  try { d = JSON.parse(text); }
+  catch { throw new Error(`Non-JSON response (HTTP ${r.status}): ${text.slice(0, 120)}`); }
   if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
   return d;
 }
-
 /* ═══ Room actions ════════════════════════════════════════════ */
 async function createRoom() {
   const cfg = getConfig();
