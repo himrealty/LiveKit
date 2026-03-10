@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>LiveKit Voice Rooms</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/livekit-client/dist/livekit-client.umd.min.js"></script>
+
+  <style>
+    :root {
+      --bg:       #080b12;
+      --surface:  #0d1120;
+      --card:     #111827;
+      --border:   #1e2a3a;
+      --accent:   #00e5ff;
+      --accent2:  #7c3aed;
+      --green:    #00ff88;
+      --red:      #ff3b5c;
+      --amber:    #ffb700;
+      --text:     #e2e8f0;
+      --muted:    #4a5568;
+      --font-ui:  'Syne', sans-serif;
+      --font-mono:'JetBrains Mono', monospace;
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Ambient background ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 20% 10%, rgba(0,229,255,.06) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 50% at 80% 80%, rgba(124,58,237,.07) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ── */
+    .shell {
+      position: relative;
+      z-index: 1;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 32px 20px 60px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: flex-end;
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+    .logo {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: grid; place-items: center;
+      font-size: 22px;
+      flex-shrink: 0;
+      box-shadow: 0 0 24px rgba(0,229,255,.25);
+    }
+    .header-text h1 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -.5px;
+      line-height: 1;
+    }
+    .header-text p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+      font-family: var(--font-mono);
+    }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 5px;
+      margin-bottom: 24px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 0;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .2s;
+      letter-spacing: .3px;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--accent2), #5b21b6);
+      color: #fff;
+      box-shadow: 0 2px 12px rgba(124,58,237,.35);
+    }
+
+    /* ── Panels ── */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── Form ── */
+    label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 4px; font-family: var(--font-mono); }
+    input, select {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      outline: none;
+      margin-bottom: 12px;
+      transition: border-color .2s;
+    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0,229,255,.08); }
+    input[type="password"] { letter-spacing: 2px; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 10px;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all .15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .btn:disabled { opacity: .35; cursor: not-allowed; }
+    .btn:not(:disabled):hover { transform: translateY(-1px); filter: brightness(1.1); }
+    .btn:not(:disabled):active { transform: translateY(0); }
+
+    .btn-primary  { background: linear-gradient(135deg, var(--accent2), #5b21b6); color: #fff; box-shadow: 0 2px 12px rgba(124,58,237,.3); }
+    .btn-success  { background: linear-gradient(135deg, #059669, #065f46); color: #fff; }
+    .btn-danger   { background: linear-gradient(135deg, var(--red), #9b1c1c); color: #fff; }
+    .btn-accent   { background: linear-gradient(135deg, #0891b2, #0e7490); color: #fff; }
+    .btn-amber    { background: linear-gradient(135deg, #d97706, #92400e); color: #fff; }
+    .btn-ghost    { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .btn-row .btn { flex: 1; justify-content: center; min-width: 120px; }
+
+    /* ── Status bar ── */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--red);
+      flex-shrink: 0;
+      transition: background .3s;
+    }
+    .dot.on {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+    .status-text { font-size: 13px; font-family: var(--font-mono); }
+    .status-room { margin-left: auto; font-size: 11px; color: var(--accent); font-family: var(--font-mono); }
+
+    /* ── Chips ── */
+    .chips { display: flex; flex-wrap: wrap; gap: 7px; min-height: 32px; }
+    .chip {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      display: flex; align-items: center; gap: 5px;
+      transition: border-color .2s;
+    }
+    .chip.spk { border-color: var(--green); box-shadow: 0 0 8px rgba(0,255,136,.2); }
+    .chip-none { color: var(--muted); font-size: 11px; font-family: var(--font-mono); }
+
+    /* ── Log ── */
+    .logbox {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      height: 190px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.7;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+    .log-i { color: var(--muted); }
+    .log-s { color: var(--green); }
+    .log-e { color: var(--red); }
+    .log-v { color: var(--accent); }
+    .log-w { color: var(--amber); }
+
+    /* ── Config saved badge ── */
+    .config-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      margin-bottom: 14px;
+    }
+    .config-badge.ok   { background: rgba(0,255,136,.08); border: 1px solid rgba(0,255,136,.25); color: var(--green); }
+    .config-badge.warn { background: rgba(255,183,0,.08); border: 1px solid rgba(255,183,0,.25); color: var(--amber); }
+
+    /* ── Room ID display ── */
+    .room-id-box {
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .room-id-label { font-size: 10px; color: var(--muted); font-family: var(--font-mono); }
+    .room-id-value { font-size: 20px; font-weight: 800; color: var(--accent); letter-spacing: 3px; font-family: var(--font-mono); }
+    .copy-btn { background: none; border: 1px solid var(--border); border-radius: 7px; color: var(--muted); padding: 5px 10px; cursor: pointer; font-size: 11px; font-family: var(--font-mono); }
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ── Unlock audio ── */
+    #btnUnlock {
+      display: none;
+      width: 100%;
+      margin-bottom: 10px;
+      justify-content: center;
+    }
+
+    /* ── Bridge section separator ── */
+    .bridge-divider {
+      border: none;
+      border-top: 2px dashed rgba(0,229,255,.15);
+      margin: 8px 0 16px;
+    }
+    .bridge-tag {
+      font-size: 9px;
+      font-family: var(--font-mono);
+      color: var(--accent);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      opacity: .7;
+    }
+  </style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">🎙️</div>
+    <div class="header-text">
+      <h1>LiveKit Rooms</h1>
+      <p id="envStatus">checking env…</p>
+    </div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('host')">⬆ Host</button>
+    <button class="tab-btn"        onclick="switchTab('join')">⬇ Join</button>
+    <button class="tab-btn"        onclick="switchTab('config')">⚙ Config</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       HOST TAB
+  ═══════════════════════════════════════════ -->
+  <div id="tab-host" class="panel active">
+
+    <!-- Status -->
+    <div class="status-bar">
+      <div class="dot" id="dot"></div>
+      <span class="status-text" id="stxt">Disconnected</span>
+      <span class="status-room" id="sroomId"></span>
+    </div>
+
+    <!-- Created Room ID -->
+    <div class="room-id-box" id="hostRoomBox" style="display:none">
+      <div>
+        <div class="room-id-label">Room ID — share with guests</div>
+        <div class="room-id-value" id="hostRoomId">——</div>
+      </div>
+      <button class="copy-btn" onclick="copyRoomId()">Copy</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Create Room</div>
+      <label>Room Name</label>
+      <input id="roomName" placeholder="Friday Standup" value="My Room"/>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="createRoom()">＋ Create Room</button>
+        <button class="btn btn-ghost"   onclick="listRooms()">📋 List Rooms</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Controls</div>
+      <button class="btn btn-accent" id="btnUnlock" onclick="unlockAudio()">🔓 Unlock Audio</button>
+      <div class="btn-row">
+        <button class="btn btn-amber" id="btnMute"  onclick="toggleMute()" disabled>🎤 Mute</button>
+        <button class="btn btn-danger" id="btnLeave" onclick="leaveRoom()" disabled>✕ Leave</button>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px;font-family:var(--font-mono)">PARTICIPANTS</div>
+      <div class="chips" id="chips"><span class="chip-none">Not connected</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Log</div>
+      <div class="logbox" id="log"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       JOIN TAB
+  ═══════════════════════════════════════════ -->
+  <div id="tab-join" class="panel">
+
+    <div class="status-bar">
+      <div class="dot" id="dot2"></div>
+      <span class="status-text" id="stxt2">Disconnected</span>
+      <span class="status-room" id="sroomId2"></span>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Join Room</div>
+      <label>Room ID</label>
+      <input id="joinRoomId" placeholder="ROOM-4821" style="font-size:18px;font-weight:700;letter-spacing:3px;text-align:center"/>
+      <div class="btn-row">
+        <button class="btn btn-success" onclick="joinRoom()">→ Join Room</button>
+        <button class="btn btn-ghost"   onclick="listRooms()">📋 List Rooms</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Controls</div>
+      <button class="btn btn-accent" id="btnUnlock2" style="display:none;width:100%;justify-content:center;margin-bottom:10px" onclick="unlockAudio()">🔓 Unlock Audio</button>
+      <div class="btn-row">
+        <button class="btn btn-amber" id="btnMute2"  onclick="toggleMute()" disabled>🎤 Mute</button>
+        <button class="btn btn-danger" id="btnLeave2" onclick="leaveRoom()" disabled>✕ Leave</button>
+      </div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:8px;font-family:var(--font-mono)">PARTICIPANTS</div>
+      <div class="chips" id="chips2"><span class="chip-none">Not connected</span></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Log</div>
+      <div class="logbox" id="log2"></div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════
+       CONFIG TAB
+  ═══════════════════════════════════════════ -->
+  <div id="tab-config" class="panel">
+
+    <div id="configBadge" class="config-badge warn">⚠ No saved config detected</div>
+
+    <div class="card">
+      <div class="card-title">Identity</div>
+      <label>Display Name</label>
+      <input id="cfgUsername" placeholder="Your name"/>
+      <label>Device UID <span style="color:var(--muted)">(auto-generated if blank)</span></label>
+      <input id="cfgDeviceUid" placeholder="device-abc123"/>
+    </div>
+
+    <div class="card">
+      <div class="card-title">LiveKit Credentials</div>
+      <label>LiveKit URL</label>
+      <input id="cfgLkUrl" placeholder="wss://your-project.livekit.cloud"/>
+      <label>API Key</label>
+      <input id="cfgLkKey" placeholder="APIxxxxxxxxxxxxxxxxx"/>
+      <label>API Secret</label>
+      <input id="cfgLkSecret" type="password" placeholder="Your secret"/>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="saveConfig()">💾 Save Config</button>
+      <button class="btn btn-ghost"   onclick="checkConfig()">✓ Verify with Server</button>
+      <button class="btn btn-danger"  onclick="clearConfig()">🗑 Clear</button>
+    </div>
+
+    <!-- Env info -->
+    <div class="card" style="border-color:rgba(0,229,255,.2)">
+      <div class="card-title">Environment (Netlify)</div>
+      <div style="font-size:11px;font-family:var(--font-mono);line-height:2;color:var(--muted)">
+        <div>EDGE URL: <span id="envUrlDisplay" style="color:var(--accent)">—</span></div>
+        <div>ANON KEY: <span id="envKeyDisplay" style="color:var(--accent)">—</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Config Log</div>
+      <div class="logbox" id="logConfig"></div>
+    </div>
+  </div>
+
+</div><!-- /shell -->
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     ██  MAIN SCRIPT — LiveKit + Edge Function
+     ══════════════════════════════════════════════════════════════════ -->
+<script>
+/* ─────────────────────────────────────────────────────────────
+   ENV — Injected at build time by Netlify.
+   In netlify.toml set:
+     [build.environment]
+       LIVEKIT_EDGE_URL   = "https://xxxx.supabase.co/functions/v1/livekit"
+       SUPABASE_ANON_KEY  = "eyJhbGci..."
+
+   Netlify replaces the placeholders below during build via
+   the build plugin or you can use a _headers / netlify edge
+   function to inject them. The simplest approach with no
+   build plugin is to use Netlify's snippet injection or add
+   a build step that runs:
+     sed -i "s|__EDGE_URL__|$LIVEKIT_EDGE_URL|g" index.html
+     sed -i "s|__ANON_KEY__|$SUPABASE_ANON_KEY|g" index.html
+
+   For local dev, just hard-code below temporarily.
+────────────────────────────────────────────────────────────── */
+const ENV = {
+  EDGE_URL:  '__EDGE_URL__',   // replaced by Netlify build
+  ANON_KEY:  '__ANON_KEY__',   // replaced by Netlify build
+};
+
+/* ── Detect if env vars are real or placeholders ── */
+function envReady() {
+  return !ENV.EDGE_URL.startsWith('__') && !ENV.ANON_KEY.startsWith('__');
+}
+
+/* ── Show env status in header ── */
+window.addEventListener('DOMContentLoaded', () => {
+  const el = document.getElementById('envStatus');
+  if (envReady()) {
+    el.textContent = 'env: ✓ edge connected';
+    el.style.color = 'var(--green)';
+    document.getElementById('envUrlDisplay').textContent = ENV.EDGE_URL.slice(0, 40) + '…';
+    document.getElementById('envKeyDisplay').textContent = ENV.ANON_KEY.slice(0, 16) + '…';
+  } else {
+    el.textContent = 'env: ⚠ placeholders not replaced';
+    el.style.color = 'var(--amber)';
+    document.getElementById('envUrlDisplay').textContent = '(not set)';
+    document.getElementById('envKeyDisplay').textContent = '(not set)';
+  }
+  loadConfig();
+});
+
+/* ═══ State ═══════════════════════════════════════════════════ */
+let room = null, muted = false, curSession = null, isHost = false;
+
+/* ═══ Config (localStorage) ══════════════════════════════════ */
+const CFG_KEY = 'lkconfig_v1';
+
+function loadConfig() {
+  const raw = localStorage.getItem(CFG_KEY);
+  if (!raw) { checkConfigBadge(false); return; }
+  try {
+    const c = JSON.parse(raw);
+    document.getElementById('cfgUsername').value  = c.username  || '';
+    document.getElementById('cfgDeviceUid').value = c.deviceUid || '';
+    document.getElementById('cfgLkUrl').value     = c.lkUrl     || '';
+    document.getElementById('cfgLkKey').value     = c.lkKey     || '';
+    document.getElementById('cfgLkSecret').value  = c.lkSecret  || '';
+    checkConfigBadge(true);
+    logC('Config loaded from storage', 's');
+  } catch { checkConfigBadge(false); }
+}
+
+function getConfig() {
+  const raw = localStorage.getItem(CFG_KEY);
+  return raw ? JSON.parse(raw) : null;
+}
+
+function saveConfig() {
+  const uid = document.getElementById('cfgDeviceUid').value.trim() || 'device-' + Math.random().toString(36).slice(2, 9);
+  document.getElementById('cfgDeviceUid').value = uid;
+  const cfg = {
+    username:  document.getElementById('cfgUsername').value.trim(),
+    deviceUid: uid,
+    lkUrl:     document.getElementById('cfgLkUrl').value.trim(),
+    lkKey:     document.getElementById('cfgLkKey').value.trim(),
+    lkSecret:  document.getElementById('cfgLkSecret').value.trim(),
+  };
+  if (!cfg.username) { logC('Enter a display name', 'e'); return; }
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  checkConfigBadge(true);
+  logC('Config saved locally ✓', 's');
+  /* Push credentials to edge function (upsert — server ignores if already set) */
+  if (cfg.lkUrl && cfg.lkKey && cfg.lkSecret) {
+    api({
+      action:     'save_credentials',
+      device_uid: cfg.deviceUid,
+      livekit_url: cfg.lkUrl,
+      api_key:    cfg.lkKey,
+      api_secret: cfg.lkSecret,
+    }, logC).then(() => logC('Credentials synced to edge ✓', 's'))
+            .catch(e => logC('Edge sync (may already exist): ' + e.message, 'w'));
+  }
+}
+
+function clearConfig() {
+  localStorage.removeItem(CFG_KEY);
+  ['cfgUsername','cfgDeviceUid','cfgLkUrl','cfgLkKey','cfgLkSecret'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  checkConfigBadge(false);
+  logC('Config cleared', 'w');
+}
+
+async function checkConfig() {
+  const cfg = getConfig();
+  if (!cfg) { logC('No config saved', 'e'); return; }
+  logC('Verifying with edge function…', 'i');
+  try {
+    const d = await api({ action: 'check_credentials', device_uid: cfg.deviceUid }, logC);
+    if (d.configured) {
+      logC('✓ Edge: configured — URL: ' + d.livekit_url, 's');
+    } else {
+      logC('Edge: not configured — save config first', 'w');
+    }
+  } catch(e) { logC('check_credentials: ' + e.message, 'e'); }
+}
+
+function checkConfigBadge(ok) {
+  const b = document.getElementById('configBadge');
+  b.className = 'config-badge ' + (ok ? 'ok' : 'warn');
+  b.textContent = ok ? '✓ Config saved' : '⚠ No saved config — fill in Config tab';
+}
+
+/* ═══ API helper ══════════════════════════════════════════════ */
+async function api(body, logger) {
+  if (!envReady()) throw new Error('Netlify env vars not injected (EDGE_URL / ANON_KEY)');
+  const r = await fetch(ENV.EDGE_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': ENV.ANON_KEY,
+      /* CORS-safe: edge function must echo back:
+         Access-Control-Allow-Origin: *
+         Access-Control-Allow-Headers: apikey, content-type */
+    },
+    body: JSON.stringify(body),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
+  return d;
+}
+
+/* ═══ Room actions ════════════════════════════════════════════ */
+async function createRoom() {
+  const cfg = getConfig();
+  if (!cfg || !cfg.username) { log('Go to Config tab and save your info', 'e'); return; }
+  const name = document.getElementById('roomName').value.trim();
+  if (!name) { log('Enter a room name', 'e'); return; }
+  log('Creating "' + name + '"…', 'i');
+  try {
+    const d = await api({ action: 'create_room', device_uid: cfg.deviceUid, username: cfg.username, name, emoji: '🎙️' }, log);
+    log('✓ Room created: ' + d.room_id, 's');
+    document.getElementById('hostRoomId').textContent = d.room_id;
+    document.getElementById('hostRoomBox').style.display = 'flex';
+    curSession = { ...d }; isHost = true;
+    await connectLK(d.livekit_url, d.token, true);
+  } catch(e) { log('create_room: ' + e.message, 'e'); }
+}
+
+async function joinRoom() {
+  const cfg = getConfig();
+  if (!cfg || !cfg.username) { log2('Go to Config tab and save your info', 'e'); return; }
+  const rid = document.getElementById('joinRoomId').value.trim().toUpperCase();
+  if (!rid) { log2('Enter a Room ID', 'e'); return; }
+  log2('Joining ' + rid + '…', 'i');
+  try {
+    const d = await api({ action: 'join_room', room_id: rid, device_uid: cfg.deviceUid, username: cfg.username }, log2);
+    log2('✓ Joined: ' + d.name + ' [' + d.room_id + ']', 's');
+    curSession = { ...d }; isHost = false;
+    await connectLK(d.livekit_url, d.token, false);
+  } catch(e) { log2('join_room: ' + e.message, 'e'); }
+}
+
+async function listRooms() {
+  const logger = activeLog();
+  logger('Fetching rooms…', 'i');
+  try {
+    const d = await api({ action: 'list_rooms' }, logger);
+    if (!d.rooms || !d.rooms.length) { logger('No active rooms', 'w'); return; }
+    logger('Found ' + d.rooms.length + ' room(s):', 's');
+    d.rooms.forEach(r => logger('  ' + r.emoji + ' ' + r.name + ' [' + r.room_id + '] — ' + r.participant_count + ' member(s)', 'i'));
+  } catch(e) { logger('list_rooms: ' + e.message, 'e'); }
+}
+
+/* ═══ LiveKit connect ═════════════════════════════════════════ */
+async function connectLK(wsUrl, token, asHost) {
+  if (room) { await room.disconnect(); }
+
+  const logger = asHost ? log : log2;
+  logger('Connecting to LiveKit…', 'i');
+
+  room = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
+
+  room.on(LivekitClient.RoomEvent.Connected, () => {
+    logger('✓ LiveKit connected!', 's');
+    setConn(true, asHost);
+    redraw();
+  });
+  room.on(LivekitClient.RoomEvent.Disconnected, () => {
+    logger('Disconnected', 'w');
+    setConn(false, asHost);
+    /* Notify bridge about disconnect */
+    BRIDGE.onRoomEvent('disconnected', { room_id: curSession?.room_id });
+  });
+  room.on(LivekitClient.RoomEvent.ParticipantConnected, p => {
+    logger('👋 ' + p.identity + ' joined', 'v');
+    redraw();
+    BRIDGE.onRoomEvent('participant_joined', { identity: p.identity, room_id: curSession?.room_id });
+  });
+  room.on(LivekitClient.RoomEvent.ParticipantDisconnected, p => {
+    logger('👋 ' + p.identity + ' left', 'w');
+    redraw();
+    BRIDGE.onRoomEvent('participant_left', { identity: p.identity, room_id: curSession?.room_id });
+  });
+  room.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, spk => {
+    redraw(spk.map(s => s.identity));
+    BRIDGE.onActiveSpeakers(spk.map(s => s.identity));
+  });
+  room.on(LivekitClient.RoomEvent.TrackSubscribed, (track, pub, p) => {
+    logger('🔊 Audio from ' + p.identity, 'v');
+    if (track.kind === LivekitClient.Track.Kind.Audio) {
+      const el = track.attach();
+      el.volume = 1.0; el.muted = false;
+      el.setAttribute('playsinline', ''); el.setAttribute('autoplay', '');
+      document.body.appendChild(el);
+      el.play()
+        .then(() => logger('🔊 Playing audio from ' + p.identity, 's'))
+        .catch(() => {
+          logger('Autoplay blocked — tap Unlock Audio', 'w');
+          document.getElementById(asHost ? 'btnUnlock' : 'btnUnlock2').style.display = 'flex';
+        });
+    }
+  });
+  room.on(LivekitClient.RoomEvent.TrackUnsubscribed, t => t.detach());
+
+  try {
+    await room.connect(wsUrl, token);
+    await room.localParticipant.setMicrophoneEnabled(true);
+    logger('🎤 Mic enabled', 's');
+    BRIDGE.onRoomEvent('connected', { room_id: curSession?.room_id, is_host: asHost });
+  } catch(e) {
+    logger('Connect failed: ' + e.message, 'e');
+    room = null; setConn(false, asHost);
+  }
+}
+
+/* ═══ Controls ════════════════════════════════════════════════ */
+async function toggleMute() {
+  if (!room) return;
+  muted = !muted;
+  await room.localParticipant.setMicrophoneEnabled(!muted);
+  ['btnMute','btnMute2'].forEach(id => {
+    document.getElementById(id).textContent = muted ? '🔇 Unmute' : '🎤 Mute';
+  });
+  activeLog()(muted ? 'Muted' : 'Unmuted', 'i');
+}
+
+async function leaveRoom() {
+  if (!room) return;
+  activeLog()('Leaving…', 'i');
+  if (curSession) {
+    try {
+      await api({ action: 'leave_room', room_id: curSession.room_id, device_uid: getConfig()?.deviceUid, is_host: isHost });
+    } catch(e) { activeLog()('Server notify: ' + e.message, 'w'); }
+  }
+  await room.disconnect();
+  room = null; curSession = null;
+  document.getElementById('hostRoomBox').style.display = 'none';
+  setConn(false, isHost);
+}
+
+function unlockAudio() {
+  document.querySelectorAll('audio').forEach(a => {
+    a.muted = false; a.volume = 1.0;
+    a.play().catch(() => {});
+  });
+  ['btnUnlock','btnUnlock2'].forEach(id => document.getElementById(id).style.display = 'none');
+  activeLog()('Audio unlocked!', 's');
+}
+
+function copyRoomId() {
+  const id = document.getElementById('hostRoomId').textContent;
+  navigator.clipboard.writeText(id).then(() => log('Room ID copied!', 's'));
+}
+
+/* ═══ UI helpers ══════════════════════════════════════════════ */
+function setConn(on, host) {
+  const dot  = document.getElementById(host ? 'dot'  : 'dot2');
+  const stxt = document.getElementById(host ? 'stxt' : 'stxt2');
+  const rid  = document.getElementById(host ? 'sroomId' : 'sroomId2');
+  dot.className  = 'dot' + (on ? ' on' : '');
+  stxt.textContent = on ? 'Connected' : 'Disconnected';
+  rid.textContent  = on && curSession ? curSession.room_id : '';
+  ['btnMute','btnMute2'].forEach(id => document.getElementById(id).disabled = !on);
+  ['btnLeave','btnLeave2'].forEach(id => document.getElementById(id).disabled = !on);
+  if (!on) {
+    ['chips','chips2'].forEach(id => {
+      document.getElementById(id).innerHTML = '<span class="chip-none">Not connected</span>';
+    });
+  }
+}
+
+function redraw(spk = []) {
+  if (!room) return;
+  const update = id => {
+    const w = document.getElementById(id);
+    w.innerHTML = '';
+    const lc = document.createElement('div');
+    lc.className = 'chip' + (spk.includes(room.localParticipant.identity) ? ' spk' : '');
+    lc.innerHTML = '<span>' + (muted ? '🔇' : '🎤') + '</span>' + (room.localParticipant.name || room.localParticipant.identity) + ' (you)';
+    w.appendChild(lc);
+    room.remoteParticipants.forEach(p => {
+      const c = document.createElement('div');
+      c.className = 'chip' + (spk.includes(p.identity) ? ' spk' : '');
+      c.innerHTML = '<span>🎧</span>' + (p.name || p.identity);
+      w.appendChild(c);
+    });
+  };
+  update('chips'); update('chips2');
+}
+
+function activeLog() { return currentTab === 'join' ? log2 : log; }
+let currentTab = 'host';
+
+function switchTab(name) {
+  currentTab = name;
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  const idx = ['host','join','config'].indexOf(name);
+  document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+}
+
+/* ═══ Loggers ═════════════════════════════════════════════════ */
+function _appendLog(boxId, msg, type) {
+  const b = document.getElementById(boxId);
+  const d = document.createElement('div');
+  d.className = 'log-' + type;
+  d.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+  b.appendChild(d); b.scrollTop = b.scrollHeight;
+}
+function log(m, t='i')  { _appendLog('log', m, t); }
+function log2(m, t='i') { _appendLog('log2', m, t); }
+function logC(m, t='i') { _appendLog('logConfig', m, t); }
+
+log('Ready. Configure in Config tab, then Host or Join.', 'i');
+log2('Ready. Configure in Config tab, then join a room.', 'i');
+if (!envReady()) {
+  log('⚠ Netlify env vars not injected — set EDGE_URL / ANON_KEY', 'w');
+  log2('⚠ Netlify env vars not injected — set EDGE_URL / ANON_KEY', 'w');
+}
+</script>
+
+
+<!-- ══════════════════════════════════════════════════════════════════
+     ██  BRIDGE SCRIPT — Communication layer for secondary Edge Function
+     ══════════════════════════════════════════════════════════════════
+     
+     PURPOSE:
+       Acts as a communication bridge between LiveKit room events and a
+       second Supabase Edge Function (e.g. for presence tracking, push
+       notifications, AI agents, transcription triggers, etc.)
+
+     NETLIFY ENV VAR REQUIRED:
+       BRIDGE_EDGE_URL   = "https://xxxx.supabase.co/functions/v1/your-bridge-fn"
+       BRIDGE_ANON_KEY   = "eyJhbGci..."  (can reuse SUPABASE_ANON_KEY if same project)
+
+     EDGE FUNCTION UPDATE NEEDED:
+       Your second edge function should accept POST with JSON body:
+         { event: string, payload: object, device_uid: string, timestamp: string }
+       And respond with:
+         { ok: true } or { error: string }
+       It must include CORS headers:
+         Access-Control-Allow-Origin: *
+         Access-Control-Allow-Headers: apikey, content-type
+         Access-Control-Allow-Methods: POST, OPTIONS
+
+     USAGE:
+       BRIDGE is already wired into the main script above — it fires
+       automatically on room events. You can also call directly:
+         BRIDGE.send('custom_event', { any: 'data' })
+         BRIDGE.onRoomEvent('event_name', payload)
+     ══════════════════════════════════════════════════════════════════ -->
+<script>
+const BRIDGE = (() => {
+  /* ── Bridge env (replace via Netlify build sed or snippet injection) ── */
+  const BRIDGE_URL = '__BRIDGE_EDGE_URL__';   // Netlify env → BRIDGE_EDGE_URL
+  const BRIDGE_KEY = '__BRIDGE_ANON_KEY__';   // Netlify env → BRIDGE_ANON_KEY  (or reuse SUPABASE_ANON_KEY)
+
+  function ready() {
+    return !BRIDGE_URL.startsWith('__') && !BRIDGE_KEY.startsWith('__');
+  }
+
+  /* ── Queue: buffer events while offline, flush when possible ── */
+  const queue = [];
+  let flushing = false;
+
+  async function flush() {
+    if (flushing || !queue.length || !ready()) return;
+    flushing = true;
+    while (queue.length) {
+      const item = queue[0];
+      try {
+        const r = await fetch(BRIDGE_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'apikey': BRIDGE_KEY },
+          body: JSON.stringify(item),
+        });
+        if (!r.ok) {
+          const d = await r.json().catch(() => ({}));
+          console.warn('[BRIDGE] edge error:', d.error || r.status);
+        }
+        queue.shift();
+      } catch(e) {
+        console.warn('[BRIDGE] network error, will retry:', e.message);
+        break;  // stop flushing, leave in queue, retry on next event
+      }
+    }
+    flushing = false;
+  }
+
+  /* ── Public: send any event ── */
+  function send(event, payload = {}) {
+    if (!ready()) return;  // silently skip if bridge not configured
+    const cfg = (() => { try { return JSON.parse(localStorage.getItem('lkconfig_v1')); } catch { return null; } })();
+    queue.push({
+      event,
+      payload,
+      device_uid: cfg?.deviceUid || 'unknown',
+      timestamp:  new Date().toISOString(),
+    });
+    flush();
+  }
+
+  /* ── Room event hooks (called by main script) ── */
+  function onRoomEvent(eventName, payload) {
+    send('room:' + eventName, payload);
+  }
+
+  /* ── Active speakers hook ── */
+  function onActiveSpeakers(identities) {
+    if (!identities.length) return;  // skip empty-speaker events
+    send('room:active_speakers', { speakers: identities });
+  }
+
+  /* ── Heartbeat: ping bridge every 30s while connected ── */
+  setInterval(() => {
+    if (window.room && ready()) {
+      send('room:heartbeat', { room_id: window.curSession?.room_id });
+    }
+  }, 30_000);
+
+  return { send, onRoomEvent, onActiveSpeakers, ready };
+})();
+</script>
+
+</body>
+</html>
