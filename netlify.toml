@@ -1,0 +1,5 @@
+[build.environment]
+  LIVEKIT_EDGE_URL = "https://your-project.supabase.co/functions/v1/livekit"
+  SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  BRIDGE_EDGE_URL = "https://your-project.supabase.co/functions/v1/bridge"
+  BRIDGE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
